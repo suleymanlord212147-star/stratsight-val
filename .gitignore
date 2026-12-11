@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+.pytest_cache/
+
+# Node / Frontend
+node_modules/
+frontend/dist/
+.vite/
+
+# Strictly excluded GRID raw/extracted data (Hackathon Data License)
+*.zst
+*.jsonl
+*.parquet
+*.sqlite
+*.db
+*.duckdb
+grid-starter-data/
+data/raw/
+data/cache/
+
+# OS & Logs
+.DS_Store
+*.log
