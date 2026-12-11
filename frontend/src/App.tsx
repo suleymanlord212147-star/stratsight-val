@@ -108,7 +108,7 @@ export default function App() {
 
   // Filter state
   const [team, setTeam] = useState('Cloud9');
-  const [mapName, setMapName] = useState('');
+  const [mapName, setMapName] = useState('pearl');
   const [player, setPlayer] = useState('');
   const [agent, setAgent] = useState('');
   const [side, setSide] = useState('');
@@ -117,9 +117,10 @@ export default function App() {
   const [weapon, setWeapon] = useState('operator');
   const [timeBucket, setTimeBucket] = useState('');
 
-  // Map toggles
-  const [showUtilityPts, setShowUtilityPts] = useState(true);
-  const [showAimVectors, setShowAimVectors] = useState(true);
+  // Map toggles (clean coaching defaults: soft heatmap + clusters + operator; raw casts & 3D vectors toggleable)
+  const [showHeatmap, setShowHeatmap] = useState(true);
+  const [showUtilityPts, setShowUtilityPts] = useState(false);
+  const [showAimVectors, setShowAimVectors] = useState(false);
   const [showClusters, setShowClusters] = useState(true);
   const [showOpPts, setShowOpPts] = useState(true);
   const [highlightPt, setHighlightPt] = useState<{ nx: number; ny: number; callout: string } | null>(null);
@@ -364,16 +365,19 @@ export default function App() {
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-1.5 text-[11px]">
-                  <TogglePill label="Utility" active={showUtilityPts} onClick={() => setShowUtilityPts(!showUtilityPts)} />
-                  <TogglePill label="3D Aim" active={showAimVectors} onClick={() => setShowAimVectors(!showAimVectors)} />
+                  <TogglePill label="Heatmap" active={showHeatmap} onClick={() => setShowHeatmap(!showHeatmap)} />
                   <TogglePill label="Clusters" active={showClusters} onClick={() => setShowClusters(!showClusters)} />
                   <TogglePill label="Operator" active={showOpPts} onClick={() => setShowOpPts(!showOpPts)} />
+                  <TogglePill label="Raw Casts" active={showUtilityPts} onClick={() => setShowUtilityPts(!showUtilityPts)} />
+                  <TogglePill label="3D Aim" active={showAimVectors} onClick={() => setShowAimVectors(!showAimVectors)} />
                 </div>
               </div>
 
               <div className="relative w-full aspect-square bg-[#060911] rounded-xl border border-slate-800 overflow-hidden">
                 <TacticalSvgMap
-                  utilityPoints={showUtilityPts ? data?.utility.points || [] : []}
+                  mapName={mapName}
+                  showHeatmap={showHeatmap}
+                  utilityPoints={showUtilityPts ? (data?.utility.points || []).slice(0, 180) : []}
                   operatorPoints={showOpPts ? data?.operator.points || [] : []}
                   clusters={showClusters ? (tab === 'operator' ? data?.operator.clusters || [] : data?.utility.clusters || []) : []}
                   showAimVectors={showAimVectors}
@@ -654,6 +658,8 @@ export default function App() {
 
               <div className="relative w-full aspect-[16/11] bg-[#060911] rounded-xl border border-slate-800 overflow-hidden">
                 <TacticalSvgMap
+                  mapName={replayData?.games?.find((g: any) => g.game_id === replayGame)?.map_name || ''}
+                  showHeatmap={false}
                   utilityPoints={visibleReplayEvents.filter((e: any) => e.kind === 'utility')}
                   operatorPoints={visibleReplayEvents.filter((e: any) => e.kind === 'weapon')}
                   clusters={[]}
@@ -748,6 +754,8 @@ function TogglePill({ label, active, onClick }: { label: string; active: boolean
 }
 
 function TacticalSvgMap({
+  mapName,
+  showHeatmap,
   utilityPoints,
   operatorPoints,
   clusters,
@@ -755,6 +763,8 @@ function TacticalSvgMap({
   highlight,
   onHover,
 }: {
+  mapName: string;
+  showHeatmap: boolean;
   utilityPoints: any[];
   operatorPoints: any[];
   clusters: ClusterItem[];
@@ -762,33 +772,90 @@ function TacticalSvgMap({
   highlight: { nx: number; ny: number; callout: string } | null;
   onHover: (pt: any) => void;
 }) {
+  const isThreeSite = mapName === 'haven' || mapName === 'lotus';
+  const isFracture = mapName === 'fracture';
+
   return (
     <svg viewBox="0 0 1000 1000" className="w-full h-full select-none">
-      {/* Tactical Grid Background */}
       <defs>
-        <pattern id="grid" width="100" height="100" patternUnits="userSpaceOnUse">
-          <path d="M 100 0 L 0 0 0 100" fill="none" stroke="#1e293b" strokeWidth="1" strokeOpacity="0.45" />
+        <pattern id="grid" width="80" height="80" patternUnits="userSpaceOnUse">
+          <path d="M 80 0 L 0 0 0 80" fill="none" stroke="#1e293b" strokeWidth="1" strokeOpacity="0.35" />
         </pattern>
+        <radialGradient id="heatGlow" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.52" />
+          <stop offset="55%" stopColor="#0ea5e9" stopOpacity="0.18" />
+          <stop offset="100%" stopColor="#0ea5e9" stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id="opGlow" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#f43f5e" stopOpacity="0.48" />
+          <stop offset="100%" stopColor="#f43f5e" stopOpacity="0" />
+        </radialGradient>
       </defs>
       <rect width="1000" height="1000" fill="url(#grid)" />
 
-      {/* Tactical Zone Frames */}
-      <rect x="40" y="220" width="290" height="540" rx="16" fill="#0f172a" fillOpacity="0.45" stroke="#1e293b" />
-      <text x="60" y="255" fill="#475569" fontSize="22" fontWeight="700">A SITE / A MAIN</text>
+      {/* Map-aware Tactical Blueprint */}
+      {isThreeSite ? (
+        <g opacity="0.75">
+          <rect x="45" y="180" width="265" height="620" rx="18" fill="#0f172a" fillOpacity="0.45" stroke="#1e293b" strokeWidth="2" />
+          <circle cx="175" cy="310" r="68" fill="#0ea5e9" fillOpacity="0.06" stroke="#38bdf8" strokeOpacity="0.3" strokeDasharray="5 5" />
+          <text x="175" y="318" textAnchor="middle" fill="#64748b" fontSize="28" fontWeight="800">A SITE</text>
 
-      <rect x="355" y="260" width="290" height="460" rx="16" fill="#0f172a" fillOpacity="0.45" stroke="#1e293b" />
-      <text x="375" y="295" fill="#475569" fontSize="22" fontWeight="700">MID / CONNECTOR</text>
+          <rect x="365" y="210" width="270" height="560" rx="18" fill="#0f172a" fillOpacity="0.45" stroke="#1e293b" strokeWidth="2" />
+          <circle cx="500" cy="330" r="62" fill="#0ea5e9" fillOpacity="0.06" stroke="#38bdf8" strokeOpacity="0.3" strokeDasharray="5 5" />
+          <text x="500" y="338" textAnchor="middle" fill="#64748b" fontSize="28" fontWeight="800">B SITE</text>
 
-      <rect x="670" y="220" width="290" height="540" rx="16" fill="#0f172a" fillOpacity="0.45" stroke="#1e293b" />
-      <text x="690" y="255" fill="#475569" fontSize="22" fontWeight="700">B / C SITE WING</text>
+          <rect x="690" y="180" width="265" height="620" rx="18" fill="#0f172a" fillOpacity="0.45" stroke="#1e293b" strokeWidth="2" />
+          <circle cx="825" cy="310" r="68" fill="#0ea5e9" fillOpacity="0.06" stroke="#38bdf8" strokeOpacity="0.3" strokeDasharray="5 5" />
+          <text x="825" y="318" textAnchor="middle" fill="#64748b" fontSize="28" fontWeight="800">C SITE</text>
+        </g>
+      ) : isFracture ? (
+        <g opacity="0.75">
+          <rect x="60" y="160" width="320" height="680" rx="18" fill="#0f172a" fillOpacity="0.45" stroke="#1e293b" strokeWidth="2" />
+          <circle cx="220" cy="490" r="76" fill="#0ea5e9" fillOpacity="0.06" stroke="#38bdf8" strokeOpacity="0.3" strokeDasharray="5 5" />
+          <text x="220" y="498" textAnchor="middle" fill="#64748b" fontSize="28" fontWeight="800">A SITE</text>
 
-      <text x="380" y="95" fill="#38bdf8" fillOpacity="0.45" fontSize="20" fontWeight="700">DEFENDER SPAWN</text>
-      <text x="380" y="920" fill="#f97316" fillOpacity="0.45" fontSize="20" fontWeight="700">ATTACKER SPAWN</text>
+          <rect x="410" y="360" width="180" height="280" rx="16" fill="#0f172a" fillOpacity="0.4" stroke="#1e293b" strokeWidth="2" />
+          <text x="500" y="508" textAnchor="middle" fill="#475569" fontSize="22" fontWeight="700">CORE / LINK</text>
 
-      {/* Utility Points + 3D Aim Vectors */}
+          <rect x="620" y="160" width="320" height="680" rx="18" fill="#0f172a" fillOpacity="0.45" stroke="#1e293b" strokeWidth="2" />
+          <circle cx="780" cy="490" r="76" fill="#0ea5e9" fillOpacity="0.06" stroke="#38bdf8" strokeOpacity="0.3" strokeDasharray="5 5" />
+          <text x="780" y="498" textAnchor="middle" fill="#64748b" fontSize="28" fontWeight="800">B SITE</text>
+        </g>
+      ) : (
+        <g opacity="0.75">
+          <rect x="45" y="190" width="285" height="600" rx="18" fill="#0f172a" fillOpacity="0.45" stroke="#1e293b" strokeWidth="2" />
+          <circle cx="185" cy="330" r="74" fill="#0ea5e9" fillOpacity="0.06" stroke="#38bdf8" strokeOpacity="0.3" strokeDasharray="5 5" />
+          <text x="185" y="338" textAnchor="middle" fill="#64748b" fontSize="28" fontWeight="800">A SITE</text>
+
+          <rect x="355" y="250" width="290" height="480" rx="18" fill="#0f172a" fillOpacity="0.4" stroke="#1e293b" strokeWidth="2" />
+          <text x="500" y="495" textAnchor="middle" fill="#475569" fontSize="24" fontWeight="700">MID / LINK</text>
+
+          <rect x="670" y="190" width="285" height="600" rx="18" fill="#0f172a" fillOpacity="0.45" stroke="#1e293b" strokeWidth="2" />
+          <circle cx="815" cy="330" r="74" fill="#0ea5e9" fillOpacity="0.06" stroke="#38bdf8" strokeOpacity="0.3" strokeDasharray="5 5" />
+          <text x="815" y="338" textAnchor="middle" fill="#64748b" fontSize="28" fontWeight="800">B SITE</text>
+        </g>
+      )}
+
+      <text x="500" y="92" textAnchor="middle" fill="#38bdf8" fillOpacity="0.55" fontSize="20" fontWeight="700">
+        {isFracture ? 'DEFENDER CORE / SPAWN' : 'DEFENDER SPAWN'}
+      </text>
+      <text x="500" y="932" textAnchor="middle" fill="#f97316" fillOpacity="0.55" fontSize="20" fontWeight="700">
+        {isFracture ? 'ATTACKER PERIMETER' : 'ATTACKER SPAWN'}
+      </text>
+
+      {/* Soft Heatmap Density Glow around Clusters */}
+      {showHeatmap &&
+        clusters.map((c) => {
+          const cx = c.nx * 900 + 50;
+          const cy = c.ny * 900 + 50;
+          const rad = Math.max(65, Math.min(145, c.pct * 5.2));
+          return <circle key={`hg-${c.cluster_id}`} cx={cx} cy={cy} r={rad} fill="url(#heatGlow)" />;
+        })}
+
+      {/* Raw Utility Points + Optional 3D Aim Vectors */}
       {utilityPoints.map((p, idx) => {
-        const cx = p.nx * 920 + 40;
-        const cy = p.ny * 920 + 40;
+        const cx = p.nx * 900 + 50;
+        const cy = p.ny * 900 + 50;
         const col = CAT_COLORS[p.category] || '#38bdf8';
         return (
           <g key={`u-${idx}`} onMouseEnter={() => onHover(p)} onMouseLeave={() => onHover(null)} className="cursor-pointer">
@@ -796,51 +863,49 @@ function TacticalSvgMap({
               <line
                 x1={cx}
                 y1={cy}
-                x2={cx + p.vx * 26}
-                y2={cy + p.vy * 26}
+                x2={cx + p.vx * 28}
+                y2={cy + p.vy * 28}
                 stroke={col}
-                strokeWidth="2"
-                strokeOpacity="0.55"
+                strokeWidth="2.2"
+                strokeOpacity="0.65"
               />
             )}
-            <circle cx={cx} cy={cy} r={p.category === 'placeable' ? 6.5 : 4.5} fill={col} fillOpacity="0.72" />
+            <circle cx={cx} cy={cy} r={p.category === 'placeable' ? 6.5 : 4.5} fill={col} fillOpacity="0.82" />
           </g>
         );
       })}
 
       {/* Operator / Weapon Points */}
       {operatorPoints.map((p, idx) => {
-        const cx = p.nx * 920 + 40;
-        const cy = p.ny * 920 + 40;
+        const cx = p.nx * 900 + 50;
+        const cy = p.ny * 900 + 50;
         return (
-          <rect
-            key={`o-${idx}`}
-            x={cx - 6}
-            y={cy - 6}
-            width="12"
-            height="12"
-            transform={`rotate(45 ${cx} ${cy})`}
-            fill="#f43f5e"
-            fillOpacity="0.85"
-            stroke="#fff"
-            strokeWidth="1"
-            onMouseEnter={() => onHover(p)}
-            onMouseLeave={() => onHover(null)}
-            className="cursor-pointer"
-          />
+          <g key={`o-${idx}`} onMouseEnter={() => onHover(p)} onMouseLeave={() => onHover(null)} className="cursor-pointer">
+            <circle cx={cx} cy={cy} r="20" fill="url(#opGlow)" />
+            <rect
+              x={cx - 6}
+              y={cy - 6}
+              width="12"
+              height="12"
+              transform={`rotate(45 ${cx} ${cy})`}
+              fill="#f43f5e"
+              stroke="#fff"
+              strokeWidth="1.2"
+            />
+          </g>
         );
       })}
 
-      {/* Spatial Cluster Rings */}
-      {clusters.map((c) => {
-        const cx = c.nx * 920 + 40;
-        const cy = c.ny * 920 + 40;
+      {/* Clean Numbered Spatial Cluster Callout Badges */}
+      {clusters.slice(0, 6).map((c) => {
+        const cx = c.nx * 900 + 50;
+        const cy = c.ny * 900 + 50;
         return (
           <g key={`c-${c.cluster_id}`}>
-            <circle cx={cx} cy={cy} r="28" fill="#38bdf8" fillOpacity="0.12" stroke="#38bdf8" strokeWidth="2.5" strokeDasharray="6 4" />
-            <circle cx={cx + 20} cy={cy - 20} r="13" fill="#0ea5e9" />
-            <text x={cx + 20} y={cy - 15} textAnchor="middle" fill="#070b14" fontSize="13" fontWeight="800">
-              {c.cluster_id}
+            <circle cx={cx} cy={cy} r="26" fill="#38bdf8" fillOpacity="0.14" stroke="#38bdf8" strokeWidth="2.5" strokeDasharray="6 4" />
+            <rect x={cx + 16} y={cy - 30} width="96" height="24" rx="8" fill="#09111e" stroke="#38bdf8" strokeWidth="1.5" />
+            <text x={cx + 64} y={cy - 14} textAnchor="middle" fill="#e0f2fe" fontSize="13" fontWeight="700">
+              #{c.cluster_id} • {c.pct}%
             </text>
           </g>
         );
@@ -849,20 +914,8 @@ function TacticalSvgMap({
       {/* Active Highlight Target */}
       {highlight && (
         <g>
-          <circle
-            cx={highlight.nx * 920 + 40}
-            cy={highlight.ny * 920 + 40}
-            r="44"
-            fill="none"
-            stroke="#facc15"
-            strokeWidth="4"
-          />
-          <circle
-            cx={highlight.nx * 920 + 40}
-            cy={highlight.ny * 920 + 40}
-            r="10"
-            fill="#facc15"
-          />
+          <circle cx={highlight.nx * 900 + 50} cy={highlight.ny * 900 + 50} r="46" fill="none" stroke="#facc15" strokeWidth="4" />
+          <circle cx={highlight.nx * 900 + 50} cy={highlight.ny * 900 + 50} r="10" fill="#facc15" />
         </g>
       )}
     </svg>
