@@ -421,7 +421,19 @@ export default function App() {
                   <div className="bg-[#0d1424] border border-slate-800/90 rounded-2xl p-4 space-y-3">
                     <h3 className="text-sm font-bold text-white">Evidence-Backed Tactical Insights</h3>
                     {data.insights.length === 0 ? (
-                      <p className="text-xs text-slate-400">No insights match the current filter combination.</p>
+                      <div className="p-3 rounded-xl bg-slate-900/70 border border-slate-800 space-y-2">
+                        <p className="text-xs text-slate-300">
+                          No matches found for <strong>{team || 'this team'}</strong> on <strong>{mapName || 'this filter'}</strong> in the loaded series.
+                        </p>
+                        {mapName && (
+                          <button
+                            onClick={() => setMapName('')}
+                            className="px-3 py-1.5 rounded-lg bg-sky-500 text-slate-950 font-semibold text-xs hover:bg-sky-400 cursor-pointer"
+                          >
+                            Show All Maps for {team || 'Team'}
+                          </button>
+                        )}
+                      </div>
                     ) : (
                       <div className="space-y-2.5">
                         {data.insights.map((ins) => (
@@ -793,46 +805,56 @@ function TacticalSvgMap({
       </defs>
       <rect width="1000" height="1000" fill="url(#grid)" />
 
-      {/* Map-aware Tactical Blueprint */}
+      {/* Map-aware Tactical Blueprint with Choke Corridors */}
       {isThreeSite ? (
-        <g opacity="0.75">
-          <rect x="45" y="180" width="265" height="620" rx="18" fill="#0f172a" fillOpacity="0.45" stroke="#1e293b" strokeWidth="2" />
-          <circle cx="175" cy="310" r="68" fill="#0ea5e9" fillOpacity="0.06" stroke="#38bdf8" strokeOpacity="0.3" strokeDasharray="5 5" />
+        <g opacity="0.82">
+          {/* Connecting lanes */}
+          <path d="M 175 180 L 500 110 L 825 180 M 175 800 L 500 880 L 825 800 M 310 470 L 365 470 M 635 470 L 690 470" stroke="#1e293b" strokeWidth="18" fill="none" strokeLinecap="round" />
+          <rect x="45" y="180" width="265" height="620" rx="18" fill="#0f172a" fillOpacity="0.5" stroke="#1e293b" strokeWidth="2" />
+          <circle cx="175" cy="310" r="68" fill="#0ea5e9" fillOpacity="0.07" stroke="#38bdf8" strokeOpacity="0.35" strokeDasharray="5 5" />
           <text x="175" y="318" textAnchor="middle" fill="#64748b" fontSize="28" fontWeight="800">A SITE</text>
+          <text x="175" y="690" textAnchor="middle" fill="#334155" fontSize="16" fontWeight="700">A MAIN / LOBBY</text>
 
-          <rect x="365" y="210" width="270" height="560" rx="18" fill="#0f172a" fillOpacity="0.45" stroke="#1e293b" strokeWidth="2" />
-          <circle cx="500" cy="330" r="62" fill="#0ea5e9" fillOpacity="0.06" stroke="#38bdf8" strokeOpacity="0.3" strokeDasharray="5 5" />
+          <rect x="365" y="210" width="270" height="560" rx="18" fill="#0f172a" fillOpacity="0.5" stroke="#1e293b" strokeWidth="2" />
+          <circle cx="500" cy="330" r="62" fill="#0ea5e9" fillOpacity="0.07" stroke="#38bdf8" strokeOpacity="0.35" strokeDasharray="5 5" />
           <text x="500" y="338" textAnchor="middle" fill="#64748b" fontSize="28" fontWeight="800">B SITE</text>
+          <text x="500" y="660" textAnchor="middle" fill="#334155" fontSize="16" fontWeight="700">MID / COURTYARD</text>
 
-          <rect x="690" y="180" width="265" height="620" rx="18" fill="#0f172a" fillOpacity="0.45" stroke="#1e293b" strokeWidth="2" />
-          <circle cx="825" cy="310" r="68" fill="#0ea5e9" fillOpacity="0.06" stroke="#38bdf8" strokeOpacity="0.3" strokeDasharray="5 5" />
+          <rect x="690" y="180" width="265" height="620" rx="18" fill="#0f172a" fillOpacity="0.5" stroke="#1e293b" strokeWidth="2" />
+          <circle cx="825" cy="310" r="68" fill="#0ea5e9" fillOpacity="0.07" stroke="#38bdf8" strokeOpacity="0.35" strokeDasharray="5 5" />
           <text x="825" y="318" textAnchor="middle" fill="#64748b" fontSize="28" fontWeight="800">C SITE</text>
+          <text x="825" y="690" textAnchor="middle" fill="#334155" fontSize="16" fontWeight="700">C LONG / MAIN</text>
         </g>
       ) : isFracture ? (
-        <g opacity="0.75">
-          <rect x="60" y="160" width="320" height="680" rx="18" fill="#0f172a" fillOpacity="0.45" stroke="#1e293b" strokeWidth="2" />
-          <circle cx="220" cy="490" r="76" fill="#0ea5e9" fillOpacity="0.06" stroke="#38bdf8" strokeOpacity="0.3" strokeDasharray="5 5" />
+        <g opacity="0.82">
+          <path d="M 220 160 L 500 120 L 780 160 M 220 840 L 500 880 L 780 840 M 380 500 L 410 500 M 590 500 L 620 500" stroke="#1e293b" strokeWidth="20" fill="none" strokeLinecap="round" />
+          <rect x="60" y="160" width="320" height="680" rx="18" fill="#0f172a" fillOpacity="0.5" stroke="#1e293b" strokeWidth="2" />
+          <circle cx="220" cy="490" r="76" fill="#0ea5e9" fillOpacity="0.07" stroke="#38bdf8" strokeOpacity="0.35" strokeDasharray="5 5" />
           <text x="220" y="498" textAnchor="middle" fill="#64748b" fontSize="28" fontWeight="800">A SITE</text>
 
-          <rect x="410" y="360" width="180" height="280" rx="16" fill="#0f172a" fillOpacity="0.4" stroke="#1e293b" strokeWidth="2" />
+          <rect x="410" y="360" width="180" height="280" rx="16" fill="#0f172a" fillOpacity="0.45" stroke="#1e293b" strokeWidth="2" />
           <text x="500" y="508" textAnchor="middle" fill="#475569" fontSize="22" fontWeight="700">CORE / LINK</text>
 
-          <rect x="620" y="160" width="320" height="680" rx="18" fill="#0f172a" fillOpacity="0.45" stroke="#1e293b" strokeWidth="2" />
-          <circle cx="780" cy="490" r="76" fill="#0ea5e9" fillOpacity="0.06" stroke="#38bdf8" strokeOpacity="0.3" strokeDasharray="5 5" />
+          <rect x="620" y="160" width="320" height="680" rx="18" fill="#0f172a" fillOpacity="0.5" stroke="#1e293b" strokeWidth="2" />
+          <circle cx="780" cy="490" r="76" fill="#0ea5e9" fillOpacity="0.07" stroke="#38bdf8" strokeOpacity="0.35" strokeDasharray="5 5" />
           <text x="780" y="498" textAnchor="middle" fill="#64748b" fontSize="28" fontWeight="800">B SITE</text>
         </g>
       ) : (
-        <g opacity="0.75">
-          <rect x="45" y="190" width="285" height="600" rx="18" fill="#0f172a" fillOpacity="0.45" stroke="#1e293b" strokeWidth="2" />
-          <circle cx="185" cy="330" r="74" fill="#0ea5e9" fillOpacity="0.06" stroke="#38bdf8" strokeOpacity="0.3" strokeDasharray="5 5" />
+        <g opacity="0.82">
+          {/* Tactical lanes & connectors */}
+          <path d="M 185 190 L 500 120 L 815 190 M 185 790 L 500 870 L 815 790 M 330 390 L 355 390 M 645 390 L 670 390 M 330 580 L 355 580 M 645 580 L 670 580" stroke="#1e293b" strokeWidth="18" fill="none" strokeLinecap="round" />
+          <rect x="45" y="190" width="285" height="600" rx="18" fill="#0f172a" fillOpacity="0.5" stroke="#1e293b" strokeWidth="2" />
+          <circle cx="185" cy="330" r="74" fill="#0ea5e9" fillOpacity="0.07" stroke="#38bdf8" strokeOpacity="0.35" strokeDasharray="5 5" />
           <text x="185" y="338" textAnchor="middle" fill="#64748b" fontSize="28" fontWeight="800">A SITE</text>
+          <text x="185" y="695" textAnchor="middle" fill="#334155" fontSize="16" fontWeight="700">A MAIN / ART</text>
 
-          <rect x="355" y="250" width="290" height="480" rx="18" fill="#0f172a" fillOpacity="0.4" stroke="#1e293b" strokeWidth="2" />
+          <rect x="355" y="250" width="290" height="480" rx="18" fill="#0f172a" fillOpacity="0.45" stroke="#1e293b" strokeWidth="2" />
           <text x="500" y="495" textAnchor="middle" fill="#475569" fontSize="24" fontWeight="700">MID / LINK</text>
 
-          <rect x="670" y="190" width="285" height="600" rx="18" fill="#0f172a" fillOpacity="0.45" stroke="#1e293b" strokeWidth="2" />
-          <circle cx="815" cy="330" r="74" fill="#0ea5e9" fillOpacity="0.06" stroke="#38bdf8" strokeOpacity="0.3" strokeDasharray="5 5" />
+          <rect x="670" y="190" width="285" height="600" rx="18" fill="#0f172a" fillOpacity="0.5" stroke="#1e293b" strokeWidth="2" />
+          <circle cx="815" cy="330" r="74" fill="#0ea5e9" fillOpacity="0.07" stroke="#38bdf8" strokeOpacity="0.35" strokeDasharray="5 5" />
           <text x="815" y="338" textAnchor="middle" fill="#64748b" fontSize="28" fontWeight="800">B SITE</text>
+          <text x="815" y="695" textAnchor="middle" fill="#334155" fontSize="16" fontWeight="700">B LONG / RAMP</text>
         </g>
       )}
 
